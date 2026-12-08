@@ -7,12 +7,13 @@ import './Board.css';
 export default class Board extends React.Component {
   constructor(props) {
     super(props);
-    const clients = this.getClients();
+    // All shipping requests start in backlog (AC-03, AC-04)
+    const clients = this.getClients().map(client => ({ ...client, status: 'backlog' }));
     this.state = {
       clients: {
-        backlog: clients.filter(client => !client.status || client.status === 'backlog'),
-        inProgress: clients.filter(client => client.status && client.status === 'in-progress'),
-        complete: clients.filter(client => client.status && client.status === 'complete'),
+        backlog: clients,
+        inProgress: [],
+        complete: [],
       }
     }
     this.swimlanes = {
@@ -21,6 +22,7 @@ export default class Board extends React.Component {
       complete: React.createRef(),
     }
   }
+
   getClients() {
     return [
       ['1','Stark, White and Abbott','Cloned Optimal Architecture', 'in-progress'],
@@ -50,6 +52,83 @@ export default class Board extends React.Component {
       status: companyDetails[3],
     }));
   }
+
+  componentDidMount() {
+    const containers = [
+      this.swimlanes.backlog.current,
+      this.swimlanes.inProgress.current,
+      this.swimlanes.complete.current,
+    ];
+
+    this.drake = Dragula(containers);
+
+    this.drake.on('drop', (el, target, source) => {
+      const cardId = el.dataset.id;
+
+      // Identify which swimlane the card was dropped into
+      let targetStatus;
+      if (target === this.swimlanes.backlog.current) {
+        targetStatus = 'backlog';
+      } else if (target === this.swimlanes.inProgress.current) {
+        targetStatus = 'in-progress';
+      } else if (target === this.swimlanes.complete.current) {
+        targetStatus = 'complete';
+      } else {
+        // Dropped outside a registered container — restore original position
+        this.drake.cancel(true);
+        return;
+      }
+
+      // Capture the drop index from the DOM while el is in its new position.
+      // Dragula has already moved el into target at this point.
+      const dropIndex = Array.from(target.children).indexOf(el);
+
+      // Restore the DOM to its pre-drag state so React can reconcile
+      // from a known baseline rather than fighting Dragula's DOM mutation.
+      this.drake.cancel(true);
+
+      this.setState(prevState => {
+        const allCards = [
+          ...prevState.clients.backlog,
+          ...prevState.clients.inProgress,
+          ...prevState.clients.complete,
+        ];
+        const draggedCard = allCards.find(c => c.id === cardId);
+        if (!draggedCard) return prevState;
+
+        const updatedCard = { ...draggedCard, status: targetStatus };
+
+        // Remove card from whichever lane it was in
+        const newBacklog = prevState.clients.backlog.filter(c => c.id !== cardId);
+        const newInProgress = prevState.clients.inProgress.filter(c => c.id !== cardId);
+        const newComplete = prevState.clients.complete.filter(c => c.id !== cardId);
+
+        // Insert at the position Dragula placed it (from DOM snapshot above)
+        let targetArray;
+        if (targetStatus === 'backlog') targetArray = newBacklog;
+        else if (targetStatus === 'in-progress') targetArray = newInProgress;
+        else targetArray = newComplete;
+
+        const insertIndex = dropIndex >= 0 ? dropIndex : targetArray.length;
+        targetArray.splice(insertIndex, 0, updatedCard);
+
+        return {
+          clients: {
+            backlog: newBacklog,
+            inProgress: newInProgress,
+            complete: newComplete,
+          }
+        };
+      });
+    });
+  }
+
+  componentWillUnmount() {
+    if (this.drake) {
+      this.drake.destroy();
+    }
+  }
+
   renderSwimlane(name, clients, ref) {
     return (
       <Swimlane name={name} clients={clients} dragulaRef={ref}/>
