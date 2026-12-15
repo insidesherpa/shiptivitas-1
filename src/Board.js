@@ -47,13 +47,41 @@ export default class Board extends React.Component {
       id: companyDetails[0],
       name: companyDetails[1],
       description: companyDetails[2],
-      status: companyDetails[3],
+      status: 'backlog',
     }));
   }
   renderSwimlane(name, clients, ref) {
     return (
       <Swimlane name={name} clients={clients} dragulaRef={ref}/>
     );
+  }
+  //Metodo chamado após a conclussão da renderização do react
+  componentDidMount(){
+    //listagem dos containers que são passados para o Dragula
+    const containers = [
+      this.swimlanes.backlog.current,
+      this.swimlanes.inProgress.current,
+      this.swimlanes.complete.current
+    ]
+
+    //Adição do dragula
+    const drake = Dragula(containers)
+
+    /*Ao mover um card de uma lane para outra ele pega o nome da nova lane
+    e atualiza as cores e status do card
+     */
+    drake.on('drop',(card, target, source) => {
+      if (target === this.swimlanes.backlog.current){
+        card.className = 'Card Card-grey gu-transit';
+        card.dataset.status = 'backlog';
+      }else if (target === this.swimlanes.inProgress.current){
+        card.className = 'Card Card-blue gu-transit';
+        card.dataset.status = 'in-progress';
+      }else if (target === this.swimlanes.complete.current){
+        card.className = 'Card Card-green gu-transit';
+        card.dataset.status = 'complete';
+      }  
+    });
   }
 
   render() {
