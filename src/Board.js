@@ -57,31 +57,68 @@ export default class Board extends React.Component {
   }
   //Metodo chamado após a conclussão da renderização do react
   componentDidMount(){
-    //listagem dos containers que são passados para o Dragula
-    const containers = [
+    //Adição do dragula
+    this.drake = Dragula([
       this.swimlanes.backlog.current,
       this.swimlanes.inProgress.current,
       this.swimlanes.complete.current
-    ]
-
-    //Adição do dragula
-    const drake = Dragula(containers)
+    ])
 
     /*Ao mover um card de uma lane para outra ele pega o nome da nova lane
     e atualiza as cores e status do card
      */
-    drake.on('drop',(card, target, source) => {
-      if (target === this.swimlanes.backlog.current){
-        card.className = 'Card Card-grey gu-transit';
-        card.dataset.status = 'backlog';
-      }else if (target === this.swimlanes.inProgress.current){
-        card.className = 'Card Card-blue gu-transit';
-        card.dataset.status = 'in-progress';
-      }else if (target === this.swimlanes.complete.current){
-        card.className = 'Card Card-green gu-transit';
-        card.dataset.status = 'complete';
-      }  
+    this.drake.on('drop',(card, target, source, simbling) => {
+      this.updateClient(card, target, source, simbling)
     });
+  }
+
+  //Apaga o drake
+  componentWillUnmount(){
+    this.drake.remove();
+  }
+
+  updateClient(card, target, _, sibling){
+    this.drake.cancel(true);
+
+    //Salva o nome de qual swinlane está indo o card
+    let targetSwinlane = 'backlog';
+    if (target === this.swimlanes.inProgress.current){
+      targetSwinlane = 'in-progress';
+    }else if (target === this.swimlanes.complete.current){
+      targetSwinlane = 'complete';
+    }
+
+    //Salva as informaçoes de cada lane em uma cópia para a atualização
+    const clientList = [
+      ...this.state.clients.backlog,
+      ...this.state.clients.inProgress,
+      ...this.state.clients.complete,
+    ];
+
+    //qual foi o cliente que foi movido
+    const clientMoved = clientList.find( client => client.id === card.dataset.id);
+    //Clone do cliente que foi movido para atualizar os dados de status
+    const clientMovedClone = {
+      ...clientMoved,//Copia os outros dados
+      status: targetSwinlane,//atualiza a informação de status
+    };
+
+    //Atualiza a lista de clientes retirando o cliente que o id foi removido
+    const updatedClients = clientList.filter(client => client.id !== clientMovedClone.id);
+
+    //posiciona o cliente movido para posição antes do simbling ou ao final dela, caso não tenha um
+    const index = updatedClients.findIndex(client => sibling && client.id === sibling.dataset.id);
+    updatedClients.splice(index === -1 ? updatedClients.length : index , 0 , clientMovedClone);
+
+    //Atualiza o estado do React com base nos clientes que estão nas listas correspondentes
+    this.setState({
+      clients: {
+        backlog: updatedClients.filter(client => !client.status || client.status === 'backlog'),
+        inProgress: updatedClients.filter(client => client.status && client.status === 'in-progress'),
+        complete: updatedClients.filter(client => client.status && client.status === 'complete'),
+      }
+    })
+
   }
 
   render() {
