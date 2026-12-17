@@ -80,6 +80,7 @@ export default class Board extends React.Component {
       ['17','Bins, Toy and Klocko','Integrated Assymetric Software'],
       ['18','Hodkiewicz-Hayes','Programmable Systematic Securedline'],
       ['19','Murphy, Lang and Ferry','Organized Explicit Access'],
+      ['20','Murphy, Lang and Ferry','Organized Explicit Access'],
     ].map(companyDetails => ({
       id: companyDetails[0],
       name: companyDetails[1],
