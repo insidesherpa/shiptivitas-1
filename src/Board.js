@@ -10,9 +10,9 @@ export default class Board extends React.Component {
     const clients = this.getClients();
     this.state = {
       clients: {
-        backlog: clients.filter(client => !client.status || client.status === 'backlog'),
-        inProgress: clients.filter(client => client.status && client.status === 'in-progress'),
-        complete: clients.filter(client => client.status && client.status === 'complete'),
+        backlog: clients.map(client => ({ ...client, status: 'backlog' })),
+        inProgress: [],
+        complete: [],
       }
     }
     this.swimlanes = {
@@ -20,6 +20,69 @@ export default class Board extends React.Component {
       inProgress: React.createRef(),
       complete: React.createRef(),
     }
+  }
+  componentDidMount() {
+    this.drake = Dragula([
+      this.swimlanes.backlog.current,
+      this.swimlanes.inProgress.current,
+      this.swimlanes.complete.current,
+    ]);
+    this.drake.on('drop', (el, target, source, sibling) => {
+      this.updateClient(el, target, source, sibling);
+    });
+  }
+  componentWillUnmount() {
+    if (this.drake) {
+      this.drake.destroy();
+    }
+  }
+  updateClient(el, target, source, sibling) {
+    this.drake.cancel(true);
+
+    let targetKey = 'backlog';
+    let targetStatus = 'backlog';
+    if (target === this.swimlanes.inProgress.current) {
+      targetKey = 'inProgress';
+      targetStatus = 'in-progress';
+    } else if (target === this.swimlanes.complete.current) {
+      targetKey = 'complete';
+      targetStatus = 'complete';
+    }
+
+    const clientId = el.getAttribute('data-id');
+    const siblingId = sibling ? sibling.getAttribute('data-id') : null;
+
+    const clients = {
+      backlog: [...this.state.clients.backlog],
+      inProgress: [...this.state.clients.inProgress],
+      complete: [...this.state.clients.complete],
+    };
+
+    let movedClient = null;
+    for (const lane of Object.keys(clients)) {
+      const idx = clients[lane].findIndex(c => c.id === clientId);
+      if (idx !== -1) {
+        [movedClient] = clients[lane].splice(idx, 1);
+        break;
+      }
+    }
+
+    if (!movedClient) return;
+    movedClient = { ...movedClient, status: targetStatus };
+
+    const targetList = clients[targetKey];
+    if (siblingId) {
+      const insertIdx = targetList.findIndex(c => c.id === siblingId);
+      if (insertIdx !== -1) {
+        targetList.splice(insertIdx, 0, movedClient);
+      } else {
+        targetList.push(movedClient);
+      }
+    } else {
+      targetList.push(movedClient);
+    }
+
+    this.setState({ clients });
   }
   getClients() {
     return [
